@@ -22,7 +22,7 @@ const FileIcon = ({ type }: { type: string }) => {
     case 'docx': return <FileType className="text-blue-600" size={16} />;
     case 'image': return <ImageIcon className="text-emerald-500" size={16} />;
     case 'html': return <FileCode className="text-amber-500" size={16} />;
-    default: return <File className="text-white/20" size={16} />;
+    default: return <File className="text-text-dim/50" size={16} />;
   }
 };
 
@@ -50,8 +50,8 @@ export const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, 
       <div 
         onClick={handleClick}
         className={cn(
-          "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all cursor-pointer group hover:bg-white/5",
-          isSelected ? "bg-indigo-500/10 text-indigo-400 ring-1 ring-indigo-500/10" : "text-white/40",
+          "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all cursor-pointer group hover:bg-bg-subtle",
+          isSelected ? "bg-indigo-500/10 text-indigo-400 ring-1 ring-indigo-500/10" : "text-text-muted",
           level > 0 && "ml-2"
         )}
         style={{ paddingLeft: `${level * 12 + 12}px` }}
@@ -59,8 +59,8 @@ export const FileTree: React.FC<FileTreeProps> = ({ node, onSelect, selectedId, 
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           {node.type === 'folder' ? (
             <>
-              {isOpen ? <ChevronDown size={14} className="text-white/20" /> : <ChevronRight size={14} className="text-white/20" />}
-              <Folder size={16} className={cn("shrink-0 transition-colors", isOpen ? "text-indigo-400/60" : "text-white/20")} />
+              {isOpen ? <ChevronDown size={14} className="text-text-dim" /> : <ChevronRight size={14} className="text-text-dim" />}
+              <Folder size={16} className={cn("shrink-0 transition-colors", isOpen ? "text-indigo-400" : "text-text-dim")} />
             </>
           ) : (
             <FileIcon type={node.fileData?.type || 'txt'} />
