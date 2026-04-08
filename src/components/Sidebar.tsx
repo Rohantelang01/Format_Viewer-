@@ -146,13 +146,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
               />
             </label>
           ) : (
-            <button
-              onClick={onClearWorkspace}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-500/5 hover:bg-red-500/10 border border-red-500/20 rounded-2xl transition-all active:scale-95 text-red-500/60 hover:text-red-500 font-bold text-[10px] uppercase tracking-widest group"
-            >
-              <Trash2 size={15} className="group-hover:rotate-12 transition-transform" />
-              Clear Workspace
-            </button>
+            <div className="flex flex-col gap-2">
+              <label className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-indigo-500/5 hover:bg-indigo-500/10 border border-indigo-500/20 rounded-2xl cursor-pointer transition-all active:scale-95 text-indigo-400 font-bold text-[10px] uppercase tracking-widest group">
+                <FolderOpen size={15} className="group-hover:-translate-y-0.5 transition-transform" />
+                Refresh / Update Folder
+                <input
+                  type="file"
+                  className="hidden"
+                  multiple
+                  // @ts-ignore
+                  webkitdirectory="true"
+                  directory="true"
+                  onChange={onFolderSelect}
+                />
+              </label>
+              
+              <button
+                onClick={onClearWorkspace}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-500/5 hover:bg-red-500/10 border border-red-500/20 rounded-2xl transition-all active:scale-95 text-red-500/60 hover:text-red-500 font-bold text-[10px] uppercase tracking-widest group"
+              >
+                <Trash2 size={15} className="group-hover:rotate-12 transition-transform" />
+                Clear Workspace
+              </button>
+            </div>
           )}
 
           <div className="bg-indigo-500/5 rounded-xl p-3 border border-indigo-500/10 hidden md:block">

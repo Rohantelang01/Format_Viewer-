@@ -95,47 +95,61 @@ function AppContent() {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // ── Mermaid + restore workspace ───────────────────────────────────────────
+  // ─── Initial Load (Restore Workspace) ──────────────────────────────────────
   useEffect(() => {
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: theme === 'dark' ? 'dark' : 'neutral',
-      securityLevel: 'loose',
-      fontFamily: 'Inter, sans-serif',
-      themeVariables: { darkMode: theme === 'dark', primaryColor: '#6366f1' },
-    });
-
     const restoreWorkspace = async () => {
-      const saved = await loadWorkspace();
-      if (saved?.tree) {
-        const restoreTree = (node: TreeNode) => {
-          if (node.type === 'file' && node.fileData) {
-            const fileData = saved.files[node.id];
-            if (fileData) {
-              node.fileData.path = URL.createObjectURL(fileData.fileObj);
-              node.fileData.fileObj = fileData.fileObj;
+      try {
+        const saved = await loadWorkspace();
+        if (saved?.tree) {
+          const restoreTree = (node: TreeNode) => {
+            if (node.type === 'file' && node.fileData) {
+              const fileData = saved.files[node.id];
+              if (fileData) {
+                node.fileData.path = URL.createObjectURL(fileData.fileObj);
+                node.fileData.fileObj = fileData.fileObj;
+              }
             }
-          }
-          node.children?.forEach(restoreTree);
-        };
-        restoreTree(saved.tree);
-        setFilesTree(saved.tree);
+            node.children?.forEach(restoreTree);
+          };
+          restoreTree(saved.tree);
+          setFilesTree(saved.tree);
 
-        const findFirst = (node: TreeNode): WorkspaceFile | null => {
-          if (node.type === 'file' && node.fileData) return node.fileData;
-          if (node.children) {
-            for (const child of node.children) {
-              const f = findFirst(child);
-              if (f) return f;
+          const findFirst = (node: TreeNode): WorkspaceFile | null => {
+            if (node.type === 'file' && node.fileData) return node.fileData;
+            if (node.children) {
+              for (const child of node.children) {
+                const f = findFirst(child);
+                if (f) return f;
+              }
             }
+            return null;
+          };
+          const first = findFirst(saved.tree);
+          if (first) {
+            setSelectedFile(first);
+            setSelectedNodeId(first.id);
           }
-          return null;
-        };
-        const first = findFirst(saved.tree);
-        if (first) { setSelectedFile(first); setSelectedNodeId(first.id); }
+        }
+      } catch (err) {
+        console.error('Failed to restore workspace:', err);
       }
     };
     restoreWorkspace();
+  }, []); // Run only once on mount
+
+  // ─── Mermaid Initialization ────────────────────────────────────────────────
+  useEffect(() => {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: theme === 'dark' ? 'dark' : (theme === 'sepia' ? 'neutral' : 'default'),
+      securityLevel: 'loose',
+      fontFamily: 'Inter, sans-serif',
+      themeVariables: { 
+        darkMode: theme === 'dark', 
+        primaryColor: '#6366f1',
+        background: theme === 'dark' ? '#0f172a' : (theme === 'sepia' ? '#f4ecd8' : '#ffffff')
+      },
+    });
   }, [theme]);
 
   // ── Load file content ─────────────────────────────────────────────────────
@@ -219,8 +233,31 @@ function AppContent() {
   };
 
   const handleClearWorkspace = async () => {
-    await clearWorkspace();
-    setFilesTree(null); setSelectedFile(null); setSelectedNodeId(null); setFileContent(null);
+    try {
+      await clearWorkspace();
+      // Revoke all existing blob URLs to free memory
+      const revokeUrls = (node: TreeNode) => {
+        if (node.fileData?.path) {
+          URL.revokeObjectURL(node.fileData.path);
+        }
+        node.children?.forEach(revokeUrls);
+      };
+      if (filesTree) revokeUrls(filesTree);
+
+      setFilesTree(null);
+      setSelectedFile(null);
+      setSelectedNodeId(null);
+      setFileContent(null);
+      
+      console.log('Workspace cleared successfully');
+    } catch (err) {
+      console.error('Failed to clear workspace:', err);
+      // Fallback: clear state even if DB deletion fails
+      setFilesTree(null);
+      setSelectedFile(null);
+      setSelectedNodeId(null);
+      setFileContent(null);
+    }
   };
 
   const handleSelectNode = (node: TreeNode) => {

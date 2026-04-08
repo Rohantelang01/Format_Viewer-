@@ -55,9 +55,10 @@ export const clearWorkspace = async () => {
   return new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
     const store = transaction.objectStore(STORE_NAME);
-    const request = store.delete('current_workspace');
+    const request = store.clear(); // Clear EVERYTHING in the store
 
-    request.onsuccess = () => resolve();
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
     request.onerror = () => reject(request.error);
   });
 };
