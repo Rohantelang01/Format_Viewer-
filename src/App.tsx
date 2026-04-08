@@ -4,6 +4,7 @@ import mermaid from 'mermaid';
 import mammoth from 'mammoth';
 import { Sidebar } from './components/Sidebar';
 import { FileViewer } from './components/FileViewer';
+import { TabManager } from './components/TabManager';
 import { WorkspaceFile, TreeNode } from './types';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -82,6 +83,10 @@ function AppContent() {
   const [viewMode, setViewMode] = useState<'rendered' | 'raw'>('rendered');
   const [isMobile, setIsMobile] = useState(false);
   const { theme } = useTheme();
+  
+  // Tab state management
+  const [tabs, setTabs] = useState<Array<{ id: string; file: WorkspaceFile; isActive: boolean }>>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
 
   // ── Responsive ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -126,8 +131,7 @@ function AppContent() {
           };
           const first = findFirst(saved.tree);
           if (first) {
-            setSelectedFile(first);
-            setSelectedNodeId(first.id);
+            addTab(first, first.id);
           }
         }
       } catch (err) {
@@ -229,7 +233,7 @@ function AppContent() {
       return null;
     };
     const first = findFirst(tree);
-    if (first) { setSelectedFile(first); setSelectedNodeId(first.id); }
+    if (first) { addTab(first, first.id); }
   };
 
   const handleClearWorkspace = async () => {
@@ -248,6 +252,8 @@ function AppContent() {
       setSelectedFile(null);
       setSelectedNodeId(null);
       setFileContent(null);
+      setTabs([]);
+      setActiveTabId(null);
       
       console.log('Workspace cleared successfully');
     } catch (err) {
@@ -257,15 +263,134 @@ function AppContent() {
       setSelectedFile(null);
       setSelectedNodeId(null);
       setFileContent(null);
+      setTabs([]);
+      setActiveTabId(null);
     }
   };
 
   const handleSelectNode = (node: TreeNode) => {
     if (node.type === 'file' && node.fileData) {
-      setSelectedFile(node.fileData);
-      setSelectedNodeId(node.id);
+      addTab(node.fileData, node.id);
       if (isMobile) setIsSidebarOpen(false);
     }
+  };
+
+  // ── Tab Management Functions ───────────────────────────────────────────────
+  const addTab = (file: WorkspaceFile, nodeId: string) => {
+    const existingTabIndex = tabs.findIndex(tab => tab.file.id === file.id);
+    
+    if (existingTabIndex !== -1) {
+      // Tab already exists, just activate it
+      switchTab(tabs[existingTabIndex].id);
+      return;
+    }
+
+    // Create new tab
+    const newTab = {
+      id: `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      file,
+      isActive: true
+    };
+
+    // Update tabs - keep only last 10 tabs
+    setTabs(prevTabs => {
+      const updatedTabs = prevTabs.map(tab => ({ ...tab, isActive: false }));
+      const finalTabs = [...updatedTabs, newTab];
+      return finalTabs.slice(-10); // Keep only last 10 tabs
+    });
+
+    setActiveTabId(newTab.id);
+    setSelectedFile(file);
+    setSelectedNodeId(nodeId);
+  };
+
+  const switchTab = (tabId: string) => {
+    setTabs(prevTabs => 
+      prevTabs.map(tab => ({
+        ...tab,
+        isActive: tab.id === tabId
+      }))
+    );
+
+    const activeTab = tabs.find(tab => tab.id === tabId);
+    if (activeTab) {
+      setActiveTabId(tabId);
+      setSelectedFile(activeTab.file);
+      
+      // Find the node ID for this file
+      const findNodeId = (node: TreeNode): string | null => {
+        if (node.type === 'file' && node.fileData?.id === activeTab.file.id) {
+          return node.id;
+        }
+        if (node.children) {
+          for (const child of node.children) {
+            const result = findNodeId(child);
+            if (result) return result;
+          }
+        }
+        return null;
+      };
+      
+      if (filesTree) {
+        const nodeId = findNodeId(filesTree);
+        setSelectedNodeId(nodeId);
+      }
+    }
+  };
+
+  const closeTab = (tabId: string) => {
+    const tabToClose = tabs.find(tab => tab.id === tabId);
+    if (!tabToClose) return;
+
+    const newTabs = tabs.filter(tab => tab.id !== tabId);
+    
+    if (tabToClose.isActive && newTabs.length > 0) {
+      // If closing active tab, activate the last tab
+      const lastTab = newTabs[newTabs.length - 1];
+      setTabs(newTabs.map(tab => ({
+        ...tab,
+        isActive: tab.id === lastTab.id
+      })));
+      setActiveTabId(lastTab.id);
+      setSelectedFile(lastTab.file);
+      
+      // Update selected node ID
+      const findNodeId = (node: TreeNode): string | null => {
+        if (node.type === 'file' && node.fileData?.id === lastTab.file.id) {
+          return node.id;
+        }
+        if (node.children) {
+          for (const child of node.children) {
+            const result = findNodeId(child);
+            if (result) return result;
+          }
+        }
+        return null;
+      };
+      
+      if (filesTree) {
+        const nodeId = findNodeId(filesTree);
+        setSelectedNodeId(nodeId);
+      }
+    } else {
+      setTabs(newTabs);
+    }
+
+    // If no tabs left, clear selection
+    if (newTabs.length === 0) {
+      setActiveTabId(null);
+      setSelectedFile(null);
+      setSelectedNodeId(null);
+      setFileContent(null);
+    }
+  };
+
+  const closeAllTabs = () => {
+    setTabs([]);
+    setActiveTabId(null);
+    setSelectedFile(null);
+    setSelectedNodeId(null);
+    setFileContent(null);
   };
 
   // ── Sidebar width offset for desktop ──────────────────────────────────────
@@ -399,6 +524,16 @@ function AppContent() {
             )}
           </div>
         </header>
+
+        {/* ── Tabs ───────────────────────────────────────────────────────────── */}
+        <TabManager
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onTabClick={switchTab}
+          onTabClose={closeTab}
+          onCloseAll={closeAllTabs}
+          isMobile={isMobile}
+        />
 
         {/* ── Content ───────────────────────────────────────────────────────── */}
         <div className="flex-1 overflow-hidden bg-white/[0.01]">
